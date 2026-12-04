@@ -29,8 +29,17 @@ async def receive_until(socket, kind: str, message_id: str | None = None, timeou
     return await asyncio.wait_for(find(), timeout)
 
 
-async def connect(base_url: str, username: str):
-    return await websockets.connect(f"{base_url}/ws/{username}", max_size=16_384)
+PASSWORD = "check-pass"
+
+
+async def connect(base_url: str, username: str, mode: str = "register"):
+    """Open a socket and log in (the server's first frame must be auth)."""
+    socket = await websockets.connect(f"{base_url}/ws/{username}", max_size=16_384)
+    await send_frame(socket, {"type": "auth", "mode": mode, "password": PASSWORD})
+    reply = json.loads(await socket.recv())
+    if reply.get("type") != "auth_ok":
+        raise RuntimeError(f"login failed for {username}: {reply}")
+    return socket
 
 
 async def send_frame(socket, frame: dict) -> None:
@@ -96,7 +105,7 @@ async def run(base_url: str) -> None:
         await receive_until(alice, "ack", offline_group_id)
         await receive_until(cara, "group_chat", offline_group_id)
 
-        bob_reconnected = await connect(base_url, bob_name)
+        bob_reconnected = await connect(base_url, bob_name, mode="login")
         await send_frame(bob_reconnected, {"type": "sync", "after": 0})
         history = await receive_until(bob_reconnected, "history")
         history_ids = {message["id"] for message in history["messages"]}

@@ -7,23 +7,34 @@
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, sans-serif; background: #f2f3f5; height: 100dvh; display: flex; flex-direction: column; }
-  header { background: #1f6feb; color: #fff; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+  header { background: #1f6feb; color: #fff; padding: 8px 12px; display: flex; gap: 8px; align-items: center; }
   header b { font-size: 17px; }
-  #status { font-size: 12px; padding: 3px 8px; border-radius: 10px; background: #d1242f; }
+  #info { font-size: 11px; opacity: .85; }
+  #status { margin-left: auto; font-size: 12px; padding: 3px 8px; border-radius: 10px; background: #d1242f; white-space: nowrap; }
   #status.on { background: #1a7f37; }
+  #logout { background: transparent; border: 1px solid #fff8; padding: 3px 8px; font-size: 12px; display: none; }
   #login { margin: auto; display: flex; flex-direction: column; gap: 10px; width: 80%; max-width: 320px; }
-  input, button { font-size: 16px; padding: 10px; border-radius: 8px; border: 1px solid #ccc; }
-  button { background: #1f6feb; color: #fff; border: none; }
+  #login .row { display: flex; gap: 8px; } #login .row button { flex: 1; }
+  #login label { font-size: 14px; color: #444; display: flex; gap: 8px; align-items: center; }
+  #loginError { color: #d1242f; font-size: 14px; min-height: 18px; }
+  input, button, select { font-size: 16px; padding: 10px; border-radius: 8px; border: 1px solid #ccc; }
+  button { background: #1f6feb; color: #fff; border: none; cursor: pointer; }
+  button.secondary { background: #e7ebf0; color: #222; }
   #app { display: none; flex: 1; flex-direction: column; min-height: 0; }
-  #contacts { display: flex; gap: 6px; padding: 8px; overflow-x: auto; background: #fff; border-bottom: 1px solid #ddd; }
+  #contacts { display: flex; gap: 6px; padding: 8px; overflow-x: auto; background: #fff; border-bottom: 1px solid #ddd; align-items: center; }
   .contact { padding: 6px 12px; border-radius: 16px; background: #e7ebf0; white-space: nowrap; cursor: pointer; }
+  .contact.room { background: #fff4d6; }
   .contact.active { background: #1f6feb; color: #fff; }
   .contact .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #aaa; margin-right: 5px; }
   .contact .dot.online { background: #2da44e; }
   .badge { background: #d1242f; color: #fff; border-radius: 9px; padding: 0 6px; margin-left: 5px; font-size: 12px; }
+  #addRoom { padding: 6px 10px; font-size: 14px; border-radius: 16px; white-space: nowrap; }
+  #chatBar { display: none; padding: 6px 12px; background: #fafafa; border-bottom: 1px solid #eee; font-size: 13px; color: #555; align-items: center; gap: 8px; }
+  #chatBar button { margin-left: auto; padding: 4px 10px; font-size: 13px; }
   #log { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
-  .msg { max-width: 75%; padding: 8px 11px; border-radius: 12px; background: #fff; align-self: flex-start; word-wrap: break-word; }
+  .msg { max-width: 75%; padding: 8px 11px; border-radius: 12px; background: #fff; align-self: flex-start; word-wrap: break-word; white-space: pre-wrap; }
   .msg.me { background: #d6e8ff; align-self: flex-end; }
+  .msg .who { display: block; font-size: 12px; font-weight: 600; color: #1f6feb; margin-bottom: 2px; }
   .msg small { display: block; color: #777; font-size: 11px; margin-top: 3px; }
   #hint { color: #777; text-align: center; margin-top: 30px; }
   #composer { display: flex; gap: 6px; padding: 8px; background: #fff; border-top: 1px solid #ddd; }
@@ -31,16 +42,32 @@
 </style>
 </head>
 <body>
-<header><b>CSEN503 Chat</b><span id="status">offline</span></header>
+<header>
+  <div><b>CSEN503 Chat</b><div id="info"></div></div>
+  <span id="status">offline</span>
+  <button id="logout">Logout</button>
+</header>
 
 <div id="login">
-  <input id="nameInput" placeholder="Your name" autocomplete="off">
-  <button id="joinBtn">Join</button>
+  <input id="nameInput" placeholder="Username" autocomplete="username">
+  <input id="passInput" type="password" placeholder="Password" autocomplete="current-password">
+  <label>Protocol
+    <select id="protoInput">
+      <option value="json">JSON over WebSocket</option>
+      <option value="csp">CSP/1 (custom text protocol)</option>
+    </select>
+  </label>
+  <div class="row">
+    <button id="loginBtn">Login</button>
+    <button id="registerBtn" class="secondary">Register</button>
+  </div>
+  <div id="loginError"></div>
 </div>
 
 <div id="app">
   <div id="contacts"></div>
-  <div id="log"><div id="hint">Pick someone above to chat with</div></div>
+  <div id="chatBar"><span id="chatTitle"></span><button id="leaveBtn" class="secondary">Leave room</button></div>
+  <div id="log"><div id="hint">Pick a person or a #room above</div></div>
   <form id="composer">
     <input id="textInput" placeholder="Message" autocomplete="off">
     <button>Send</button>
@@ -48,88 +75,268 @@
 </div>
 
 <script>
-// ------------------------------------------------------------ state
+// ================================================================ protocols
+// Both protocols carry the same logical frames (same objects as the server's
+// dicts). Only the text that goes on the wire differs. See server/protocols.py.
+const JSON_PROTOCOL = {
+  encode: (obj) => JSON.stringify(obj),
+  decode: (text) => JSON.parse(text),
+};
+
+// CSP/1: "COMMAND\n" + "key:value\n"... + "\n" + body
+const CSP_PROTOCOL = {
+  escape: (v) => String(v).replace(/\\/g, "\\\\").replace(/\n/g, "\\n"),
+  unescape: (v) => v.replace(/\\([\s\S])/g, (_, c) => (c === "n" ? "\n" : c)),
+  frame(command, headers = {}, body = "") {
+    const lines = [command];
+    for (const [k, v] of Object.entries(headers)) if (v != null) lines.push(`${k}:${this.escape(v)}`);
+    return lines.join("\n") + "\n\n" + body;
+  },
+  encode(o) {
+    switch (o.type) {
+      case "auth":       return this.frame("AUTH", { mode: o.mode, token: o.token }, o.password || "");
+      case "sync":       return this.frame("SYNC", { after: o.after });
+      case "chat":       return this.frame("CHAT", { id: o.id, to: o.to }, o.text);
+      case "group_chat": return this.frame("GROUP", { id: o.id, room: o.room }, o.text);
+      case "join_room":  return this.frame("JOIN", { room: o.room });
+      case "leave_room": return this.frame("LEAVE", { room: o.room });
+      case "ping":       return this.frame("PING");
+    }
+    throw new Error("CSP cannot encode " + o.type);
+  },
+  decode(text) {
+    const cut = text.indexOf("\n\n");
+    const lines = text.slice(0, cut).split("\n");
+    const body = text.slice(cut + 2);
+    const h = {};
+    for (const line of lines.slice(1)) {
+      const i = line.indexOf(":");
+      h[line.slice(0, i)] = this.unescape(line.slice(i + 1));
+    }
+    const list = (v) => (v ? v.split(",") : []);
+    const msg = () => ({ id: h.id, seq: +h.seq, from: h.from, to: h.to, room: h.room,
+                         ts: +h.ts, kind: h.kind, text: body });
+    switch (lines[0]) {
+      case "ACK":         return { type: "ack", message: msg() };
+      case "CHAT":        return { type: "chat", message: msg() };
+      case "GROUP_CHAT":  return { type: "group_chat", message: msg() };
+      case "MSG":         return { type: "history", messages: [msg()] };          // one missed message
+      case "HISTORY":     return { type: "history", messages: [], upto: +h.upto }; // end of sync
+      case "USERS":       return { type: "users", online: list(h.online), all: list(h.all) };
+      case "CONNECTED":   return { type: "connected", user: h.user, rooms: list(h.rooms) };
+      case "AUTH_OK":     return { type: "auth_ok", user: h.user, token: h.token };
+      case "AUTH_ERROR":  return { type: "auth_error", reason: body };
+      case "ROOM_JOINED": return { type: "room_joined", room: h.room, members: list(h.members) };
+      case "ROOM_LEFT":   return { type: "room_left", room: h.room };
+      case "PONG":        return { type: "pong" };
+      case "ERROR":       return { type: "error", reason: body };
+    }
+    return { type: "unknown" };
+  },
+};
+const PROTOCOLS = { json: JSON_PROTOCOL, csp: CSP_PROTOCOL };
+
+// ================================================================ state
 let me = "";               // my username
+let token = null;          // login token from the server (the password is never stored)
+let password = null;       // only kept until the first auth_ok
+let authMode = "login";    // "login" or "register" for the first connection
+let proto = "json";        // which application-layer protocol this phone uses
+let codec = JSON_PROTOCOL;
 let ws = null;             // current WebSocket
-let current = "";          // who I'm chatting with
-let lastSeq = 0;           // highest server seq I have -> used to sync after reconnect
+let current = "";          // "bob" for a direct chat, "#team" for a room
+let lastSeq = 0;           // server's "upto" from the last sync reply -> where the next sync starts
 const byId = new Map();    // message id -> message (de-duplicates everything we display)
-const outbox = new Map();  // id -> message sent but not yet acked by server (resent on reconnect)
-let online = [];
+let outbox = new Map();    // id -> message sent but not yet acked by server (resent on reconnect)
+let online = [], allUsers = [];
+const myRooms = new Set();
 const unread = {};
+let retryTimer = null;     // pending reconnect, so we never open two sockets at once
+let retryDelay = 500;      // reconnect back-off: 0.5s, 1s, 2s, 4s, then 5s max
+let awaitingPong = false;  // heartbeat: true while a ping is unanswered
+let pingSentAt = 0, rttMs = null;
 
 const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const serverHost = params.get("server") || location.host;   // e.g. ?server=192.168.1.5:8000
 
 // crypto.randomUUID only works on https/localhost, so build our own id
 const newId = () => Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
 
-// ------------------------------------------------------------ connection
+// localStorage can be blocked or full: the chat must still work without it.
+function lsGet(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
+function lsSet(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+function lsDel(key) { try { localStorage.removeItem(key); } catch {} }
+
+// The outbox is saved, so a message typed while offline is not lost if the
+// page is reloaded or the phone kills the tab before it is ACKed.
+const outboxKey = () => "outbox:" + me;
+function saveOutbox() { lsSet(outboxKey(), [...outbox.values()]); }
+function loadOutbox() {
+  for (const m of lsGet(outboxKey(), [])) { outbox.set(m.id, m); byId.set(m.id, m); }
+}
+
+// ================================================================ connection
 function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws/${encodeURIComponent(me)}`);
+  clearTimeout(retryTimer);
+  const scheme = location.protocol === "https:" ? "wss" : "ws";
+  const socket = new WebSocket(`${scheme}://${serverHost}/ws/${encodeURIComponent(me)}?proto=${proto}`);
+  ws = socket;
+  awaitingPong = false;
+  setStatus("connecting...");
 
-  ws.onopen = () => {
-    setStatus(true);
-    ws.send(JSON.stringify({ type: "sync", after: lastSeq }));  // get what I missed
-    for (const m of outbox.values()) sendFrame(m);              // resend un-acked messages
+  socket.onopen = () => {
+    // Step 1 of every connection: log in. Reconnects use the token, not the password.
+    const auth = token ? { type: "auth", mode: "token", token }
+                       : { type: "auth", mode: authMode, password };
+    socket.send(codec.encode(auth));
   };
 
-  ws.onmessage = (e) => {
-    const data = JSON.parse(e.data);
-    if (data.type === "users")   { online = data.online; renderContacts(); }
-    if (data.type === "history") { data.messages.forEach(store); render(); }
-    if (data.type === "ack")     { outbox.delete(data.message.id); store(data.message); render(); }
-    if (data.type === "chat")    { store(data.message); render(); }
-    if (data.type === "error")   { console.warn("server:", data.reason); }
+  socket.onmessage = (e) => {
+    if (socket !== ws) return;
+    let data;
+    try { data = codec.decode(e.data); } catch (err) { console.warn("bad frame", err); return; }
+    handle(data);
   };
 
- ws.onclose = (e) => {
-    if (e.code === 4000) { $("status").textContent = "opened in another tab"; return; }
-    setStatus(false);
-    setTimeout(connect, 1000);  // auto-reconnect
- };
- }
+  socket.onclose = (e) => {
+    if (socket !== ws) return;   // an old socket we already replaced: ignore it
+    ws = null;
+    if (e.code === 4000) { setStatus("opened on another device"); return; }
+    if (e.code === 4001) return; // login failed: handled in auth_error
+    setStatus("reconnecting...");
+    retryTimer = setTimeout(connect, retryDelay);    // auto-reconnect with back-off
+    retryDelay = Math.min(retryDelay * 2, 5000);
+  };
+}
 
-function sendFrame(m) {
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({ type: "chat", id: m.id, to: m.to, text: m.text }));
+function handle(data) {
+  switch (data.type) {
+    case "auth_ok":
+      token = data.token;
+      password = null;
+      retryDelay = 500;
+      lsSet("session", { user: me, token, proto });
+      showApp();
+      setStatus("online");
+      ws.send(codec.encode({ type: "sync", after: lastSeq }));   // get what I missed
+      for (const m of outbox.values()) sendFrame(m);           // resend un-acked messages
+      break;
+    case "auth_error":
+      clearTimeout(retryTimer);
+      ws = null;
+      token = null;
+      lsDel("session");
+      showLogin(data.reason);
+      break;
+    case "connected":
+      data.rooms.forEach((r) => myRooms.add(r));
+      render();
+      break;
+    case "users":
+      online = data.online; allUsers = data.all || [];
+      renderContacts();
+      break;
+    case "history":
+      data.messages.forEach(store);
+      if (Number.isInteger(data.upto)) lastSeq = data.upto;   // see "upto" in server/main.py
+      render();
+      break;
+    case "ack":
+      outbox.delete(data.message.id); saveOutbox();
+      store(data.message); render();
+      break;
+    case "chat":
+    case "group_chat":
+      store(data.message); render();
+      break;
+    case "room_joined":
+      myRooms.add(data.room); current = "#" + data.room; render();
+      break;
+    case "room_left":
+      myRooms.delete(data.room); if (current === "#" + data.room) current = ""; render();
+      break;
+    case "pong":
+      awaitingPong = false;
+      rttMs = Math.round(performance.now() - pingSentAt);
+      updateInfo();
+      break;
+    case "error":
+      console.warn("server:", data.reason);
+      if (data.reason.startsWith("no registered user")) alert(data.reason);
+      break;
   }
 }
 
-// phones pause pages in the background: reconnect quickly when we come back
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && ws && ws.readyState === WebSocket.CLOSED) connect();
-});
+function sendFrame(m) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  const frame = m.room ? { type: "group_chat", id: m.id, room: m.room, text: m.text }
+                       : { type: "chat", id: m.id, to: m.to, text: m.text };
+  ws.send(codec.encode(frame));
+}
 
-// ------------------------------------------------------------ messages
+// Reconnect immediately (skip the back-off wait) when the phone is usable again.
+function reconnectNow() { if (me && token && !ws) { retryDelay = 500; connect(); } }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) reconnectNow(); });
+window.addEventListener("online", reconnectNow);
+
+// Heartbeat. If the Wi-Fi drops without a clean close, the browser can keep
+// the socket "OPEN" for minutes and nothing would ever reconnect or sync.
+// So every 10 s we ping; if the previous ping got no pong, the link is dead.
+// The ping/pong time is also shown as RTT (used for the near/far Wi-Fi test).
+setInterval(() => {
+  if (!ws || ws.readyState !== WebSocket.OPEN || !token) return;
+  if (awaitingPong) { ws.close(); return; }   // onclose -> reconnect -> sync
+  awaitingPong = true;
+  pingSentAt = performance.now();
+  ws.send(codec.encode({ type: "ping" }));
+}, 10000);
+
+// ================================================================ messages
+const chatKey = (m) => (m.kind === "group" ? "#" + m.room : (m.from === me ? m.to : m.from));
+
 function store(m) {
   const isNew = !byId.has(m.id) || byId.get(m.id).pending;
   byId.set(m.id, m);
-  if (m.seq) lastSeq = Math.max(lastSeq, m.seq);
-  const other = m.from === me ? m.to : m.from;
-  if (isNew && m.from !== me && other !== current) unread[other] = (unread[other] || 0) + 1;
+  const key = chatKey(m);
+  if (isNew && m.from !== me && key !== current) unread[key] = (unread[key] || 0) + 1;
 }
 
 $("composer").onsubmit = (e) => {
   e.preventDefault();
   const text = $("textInput").value.trim();
   if (!text || !current) return;
-  const m = { id: newId(), from: me, to: current, text, ts: Date.now() / 1000, pending: true };
+  const room = current.startsWith("#") ? current.slice(1) : null;
+  const m = { id: newId(), from: me, to: room || current, room: room || undefined,
+              kind: room ? "group" : "direct", text, ts: Date.now() / 1000, pending: true };
   outbox.set(m.id, m);
+  saveOutbox();          // saved BEFORE sending, so it can never be lost
   byId.set(m.id, m);
   sendFrame(m);
   $("textInput").value = "";
   render();
 };
 
-// ------------------------------------------------------------ UI
-function setStatus(on) {
-  $("status").textContent = on ? "online" : "reconnecting...";
-  $("status").className = on ? "on" : "";
+function joinRoom() {
+  const room = (prompt("Room name to join or create (letters, digits, . _ -)") || "").trim();
+  if (room && ws) ws.send(codec.encode({ type: "join_room", room }));
+}
+$("leaveBtn").onclick = () => {
+  if (current.startsWith("#") && ws) ws.send(codec.encode({ type: "leave_room", room: current.slice(1) }));
+};
+
+// ================================================================ UI
+function setStatus(text) {
+  $("status").textContent = text;
+  $("status").className = text === "online" ? "on" : "";
+}
+function updateInfo() {
+  $("info").textContent = `${me} · ${proto.toUpperCase()}` + (rttMs != null ? ` · RTT ${rttMs} ms` : "");
 }
 
 function contactNames() {
-  const names = new Set(online);
-  for (const m of byId.values()) names.add(m.from === me ? m.to : m.from);
+  const names = new Set([...online, ...allUsers]);
+  for (const m of byId.values()) if (m.kind !== "group") names.add(m.from === me ? m.to : m.from);
   names.delete(me);
   return [...names].sort();
 }
@@ -137,10 +344,15 @@ function contactNames() {
 function renderContacts() {
   const box = $("contacts");
   box.innerHTML = "";
-  for (const name of contactNames()) {
+  const add = document.createElement("button");
+  add.id = "addRoom"; add.textContent = "+ Room"; add.onclick = joinRoom;
+  box.append(add);
+  const entries = [...[...myRooms].sort().map((r) => "#" + r), ...contactNames()];
+  for (const name of entries) {
+    const isRoom = name.startsWith("#");
     const el = document.createElement("span");
-    el.className = "contact" + (name === current ? " active" : "");
-    el.innerHTML = `<span class="dot ${online.includes(name) ? "online" : ""}"></span>`;
+    el.className = "contact" + (isRoom ? " room" : "") + (name === current ? " active" : "");
+    if (!isRoom) el.innerHTML = `<span class="dot ${online.includes(name) ? "online" : ""}"></span>`;
     el.append(name);
     if (unread[name]) el.insertAdjacentHTML("beforeend", `<span class="badge">${unread[name]}</span>`);
     el.onclick = () => { current = name; unread[name] = 0; render(); };
@@ -151,15 +363,26 @@ function renderContacts() {
 function render() {
   renderContacts();
   const log = $("log");
+  const isRoom = current.startsWith("#");
+  $("chatBar").style.display = current ? "flex" : "none";
+  $("chatTitle").textContent = isRoom ? `Room ${current}` : `Chat with ${current}`;
+  $("leaveBtn").style.display = isRoom ? "" : "none";
   if (!current) return;
   const chat = [...byId.values()]
-    .filter((m) => (m.from === me && m.to === current) || (m.from === current && m.to === me))
+    .filter((m) => isRoom
+      ? m.kind === "group" && "#" + m.room === current
+      : m.kind !== "group" && ((m.from === me && m.to === current) || (m.from === current && m.to === me)))
     .sort((a, b) => (a.seq || Infinity) - (b.seq || Infinity));
   log.innerHTML = "";
   for (const m of chat) {
     const el = document.createElement("div");
     el.className = "msg" + (m.from === me ? " me" : "");
-    el.textContent = m.text;
+    if (isRoom && m.from !== me) {
+      const who = document.createElement("span");
+      who.className = "who"; who.textContent = m.from;
+      el.append(who);
+    }
+    el.append(m.text);
     const time = new Date(m.ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     el.insertAdjacentHTML("beforeend", `<small>${time}${m.pending ? " · sending" : ""}</small>`);
     log.append(el);
@@ -167,14 +390,55 @@ function render() {
   log.scrollTop = log.scrollHeight;
 }
 
-$("joinBtn").onclick = () => {
-  me = $("nameInput").value.trim();
-  if (!me) return;
+function showApp() {
   $("login").style.display = "none";
   $("app").style.display = "flex";
+  $("logout").style.display = "";
+  updateInfo();
+  render();
+}
+function showLogin(error = "") {
+  $("app").style.display = "none";
+  $("logout").style.display = "none";
+  $("login").style.display = "flex";
+  $("loginError").textContent = error;
+  setStatus("offline");
+}
+
+function start(mode) {
+  const name = $("nameInput").value.trim();
+  const pass = $("passInput").value;
+  if (!name || !pass) { $("loginError").textContent = "enter a username and password"; return; }
+  if (me !== name) {           // a different user on this phone: start clean
+    byId.clear(); outbox = new Map(); myRooms.clear(); lastSeq = 0; current = "";
+  }
+  me = name; password = pass; authMode = mode; token = null;
+  proto = $("protoInput").value; codec = PROTOCOLS[proto];
+  $("loginError").textContent = "";
+  loadOutbox();
   connect();
+}
+$("loginBtn").onclick = () => start("login");
+$("registerBtn").onclick = () => start("register");
+$("passInput").onkeydown = (e) => { if (e.key === "Enter") start("login"); };
+
+$("logout").onclick = () => {
+  lsDel("session");
+  token = null; me = ""; clearTimeout(retryTimer);
+  const old = ws; ws = null; if (old) old.close();
+  byId.clear(); outbox = new Map(); myRooms.clear(); lastSeq = 0; current = "";
+  showLogin();
 };
-$("nameInput").onkeydown = (e) => { if (e.key === "Enter") $("joinBtn").click(); };
+
+// Already logged in on this phone? Reconnect with the saved token.
+const saved = lsGet("session", null);
+if (saved && saved.user && saved.token) {
+  me = saved.user; token = saved.token; proto = saved.proto in PROTOCOLS ? saved.proto : "json";
+  codec = PROTOCOLS[proto];
+  $("nameInput").value = me; $("protoInput").value = proto;
+  loadOutbox();
+  connect();
+}
 </script>
 </body>
 </html>
