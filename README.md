@@ -16,7 +16,7 @@ py -m uvicorn server.main:app --host 0.0.0.0 --port 8000
 - `http://127.0.0.1:8000/health` returns server health.
 - `http://127.0.0.1:8000/stats` returns connection, message, byte, room, and processing counters as JSON.
 - WebSocket clients connect to `ws://<server-ip>:8000/ws/<username>`.
-- The project is currently server-only; the Member C mobile UI will be added separately.
+- The project is currently server-only; the mobile UI will be added separately.
 
 For phone testing, connect the laptop and phones to the same Wi-Fi. Find the laptop IPv4 address with `ipconfig`, allow Python on the Windows Firewall's Private network if needed, then use that address in the WebSocket URL. Do not use `localhost` from a phone; it refers to that phone itself.
 
