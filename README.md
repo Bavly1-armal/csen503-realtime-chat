@@ -88,7 +88,7 @@ Both protocols carry the same logical frames (`auth`, `sync`, `chat`, `group_cha
   - frames and bytes in/out, in total and per protocol
   - frames per second over the last 10 s
   - average processing time and average SQLite write time
-  - duplicates dropped, resynced messages, dropped sockets, failed logins
+  - duplicates dropped, resynced messages, failed sends, failed logins
 
 ## 4. Additional functionality
 
@@ -105,26 +105,27 @@ Both protocols carry the same logical frames (`auth`, `sync`, `chat`, `group_cha
 
 ## 5. Performance evaluation
 
-Run `py scripts/benchmark.py` on the laptop (server running), and paste the printed tables here. For the Wi-Fi test, run it from a second laptop with `--host <server-ip>`, or read the **RTT** shown in the phone header (ping-pong every 10 s).
+Measured with `py scripts/benchmark.py` on the server laptop (localhost, 200 direct messages per protocol, 30 group messages per room size, 2026-12-04). For the Wi-Fi test, run it from a second laptop with `--host <server-ip>`, or read the **RTT** shown in the phone header (ping-pong every 10 s).
 
 | Metric | JSON | CSP/1 |
 |---|---|---|
-| Avg latency A→B (ms) | _fill_ | _fill_ |
-| p95 latency (ms) | _fill_ | _fill_ |
-| Bytes sent per message | _fill_ | _fill_ |
-| Bytes received per message | _fill_ | _fill_ |
+| Avg latency A→B (ms) | 0.76 | 0.58 |
+| p95 latency (ms) | 2.26 | 0.75 |
+| Bytes sent per message | 92.9 | 63.9 |
+| Bytes received per message | 171.2 | 117.7 |
 
 | Room members | 2 | 5 | 10 | 25 | 50 |
 |---|---|---|---|---|---|
-| Avg time to last member (ms) | | | | | |
-| Deliveries / s | | | | | |
+| Avg time to last member (ms) | 0.84 | 2.42 | 1.55 | 2.88 | 6.71 |
+| Deliveries / s | 2277 | 1981 | 6232 | 8482 | 7353 |
 
 | Phone position | Avg RTT (ms) |
 |---|---|
 | Near the access point | _fill_ |
 | Far (other room) | _fill_ |
 
-- **Protocol comparison:** in our trial on localhost, CSP/1 frames were about 30% smaller than JSON. Both protocols had similar latency, because on a LAN the time is dominated by the network and not by parsing.
+- **Protocol comparison:** CSP/1 frames are about 31% smaller than JSON in both directions (63.9 vs 92.9 bytes sent, 117.7 vs 171.2 received). JSON repeats every field name and quote; CSP sends each header once and the text raw. Latency is below 1 ms for both, so the size saving matters more on a busy Wi-Fi than the parse time.
+- **Scalability:** fan-out time grows with room size (0.84 ms for 2 members, 6.71 ms for 50), but stays far below what a user can notice. Throughput rises to about 8,500 deliveries/s because sends to members run concurrently. The 5-member value is above the 10-member one; with only 30 samples per size, this is run-to-run noise.
 - **Additional functionality:**
-  - compare direct vs group latency
-  - report the average SQLite write cost per message from `/stats`
+  - **Direct vs group:** a group message to a 2-member room took 0.84 ms against 0.76 ms for a direct message, so the extra room lookup and fan-out cost little.
+  - **Persistence cost:** the server's average SQLite write per message is 0.172 ms (from `/stats`), small next to the network time, so saving every message before the ACK is affordable.

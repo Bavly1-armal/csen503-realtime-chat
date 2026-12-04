@@ -98,7 +98,7 @@ metrics: dict[str, int] = {
     "bytes_sent": 0,
     "duplicates_dropped": 0,   # re-sent ids recognised and only re-ACKed
     "resynced_messages": 0,    # messages delivered through sync after reconnect
-    "dropped_slow_sockets": 0, # sockets closed because a send timed out/failed
+    "failed_sends": 0,         # sends that timed out or hit an already-closed socket
     "failed_logins": 0,
 }
 # Per-protocol counters, used to compare JSON and CSP on the same traffic.
@@ -138,7 +138,7 @@ async def send(client: Client, payload: dict[str, Any]) -> bool:
         # Close the broken/stuck socket so its receive loop ends and the user is
         # removed from `clients`. Nothing is lost: the message is already stored
         # and the phone will fetch it with "sync" when it reconnects.
-        metrics["dropped_slow_sockets"] += 1
+        metrics["failed_sends"] += 1
         try:
             await client.websocket.close(code=1011)
         except Exception:

@@ -1,0 +1,223 @@
+{
+  "host": "127.0.0.1",
+  "time": "2026-12-04 18:54:16",
+  "latency": {
+    "json": {
+      "avg_ms": 0.76,
+      "p50_ms": 0.56,
+      "p95_ms": 2.26,
+      "max_ms": 3.44,
+      "n": 200,
+      "bytes_sent_per_msg": 92.9,
+      "bytes_received_per_msg": 171.2
+    },
+    "csp": {
+      "avg_ms": 0.58,
+      "p50_ms": 0.49,
+      "p95_ms": 0.75,
+      "max_ms": 8.28,
+      "n": 200,
+      "bytes_sent_per_msg": 63.9,
+      "bytes_received_per_msg": 117.7
+    }
+  },
+  "scalability": [
+    {
+      "avg_ms": 0.84,
+      "p50_ms": 0.6,
+      "p95_ms": 1.13,
+      "max_ms": 5.15,
+      "n": 30,
+      "members": 2,
+      "deliveries_per_sec": 2277.0
+    },
+    {
+      "avg_ms": 2.42,
+      "p50_ms": 1.93,
+      "p95_ms": 4.42,
+      "max_ms": 5.09,
+      "n": 30,
+      "members": 5,
+      "deliveries_per_sec": 1980.5
+    },
+    {
+      "avg_ms": 1.55,
+      "p50_ms": 1.49,
+      "p95_ms": 1.92,
+      "max_ms": 2.21,
+      "n": 30,
+      "members": 10,
+      "deliveries_per_sec": 6231.5
+    },
+    {
+      "avg_ms": 2.88,
+      "p50_ms": 2.81,
+      "p95_ms": 3.63,
+      "max_ms": 4.35,
+      "n": 30,
+      "members": 25,
+      "deliveries_per_sec": 8482.0
+    },
+    {
+      "avg_ms": 6.71,
+      "p50_ms": 6.5,
+      "p95_ms": 8.37,
+      "max_ms": 9.2,
+      "n": 30,
+      "members": 50,
+      "deliveries_per_sec": 7352.8
+    }
+  ],
+  "server_stats": {
+    "active_connections": 2,
+    "connections_by_protocol": {
+      "json": 1,
+      "csp": 1
+    },
+    "online_users": [
+      "bavly",
+      "john"
+    ],
+    "registered_users": 102,
+    "stored_messages": 562,
+    "rooms": {
+      "bench67b5dbn10": [
+        "g67b5dbn10u0",
+        "g67b5dbn10u1",
+        "g67b5dbn10u2",
+        "g67b5dbn10u3",
+        "g67b5dbn10u4",
+        "g67b5dbn10u5",
+        "g67b5dbn10u6",
+        "g67b5dbn10u7",
+        "g67b5dbn10u8",
+        "g67b5dbn10u9"
+      ],
+      "bench67b5dbn2": [
+        "g67b5dbn2u0",
+        "g67b5dbn2u1"
+      ],
+      "bench67b5dbn25": [
+        "g67b5dbn25u0",
+        "g67b5dbn25u1",
+        "g67b5dbn25u10",
+        "g67b5dbn25u11",
+        "g67b5dbn25u12",
+        "g67b5dbn25u13",
+        "g67b5dbn25u14",
+        "g67b5dbn25u15",
+        "g67b5dbn25u16",
+        "g67b5dbn25u17",
+        "g67b5dbn25u18",
+        "g67b5dbn25u19",
+        "g67b5dbn25u2",
+        "g67b5dbn25u20",
+        "g67b5dbn25u21",
+        "g67b5dbn25u22",
+        "g67b5dbn25u23",
+        "g67b5dbn25u24",
+        "g67b5dbn25u3",
+        "g67b5dbn25u4",
+        "g67b5dbn25u5",
+        "g67b5dbn25u6",
+        "g67b5dbn25u7",
+        "g67b5dbn25u8",
+        "g67b5dbn25u9"
+      ],
+      "bench67b5dbn5": [
+        "g67b5dbn5u0",
+        "g67b5dbn5u1",
+        "g67b5dbn5u2",
+        "g67b5dbn5u3",
+        "g67b5dbn5u4"
+      ],
+      "bench67b5dbn50": [
+        "g67b5dbn50u0",
+        "g67b5dbn50u1",
+        "g67b5dbn50u10",
+        "g67b5dbn50u11",
+        "g67b5dbn50u12",
+        "g67b5dbn50u13",
+        "g67b5dbn50u14",
+        "g67b5dbn50u15",
+        "g67b5dbn50u16",
+        "g67b5dbn50u17",
+        "g67b5dbn50u18",
+        "g67b5dbn50u19",
+        "g67b5dbn50u2",
+        "g67b5dbn50u20",
+        "g67b5dbn50u21",
+        "g67b5dbn50u22",
+        "g67b5dbn50u23",
+        "g67b5dbn50u24",
+        "g67b5dbn50u25",
+        "g67b5dbn50u26",
+        "g67b5dbn50u27",
+        "g67b5dbn50u28",
+        "g67b5dbn50u29",
+        "g67b5dbn50u3",
+        "g67b5dbn50u30",
+        "g67b5dbn50u31",
+        "g67b5dbn50u32",
+        "g67b5dbn50u33",
+        "g67b5dbn50u34",
+        "g67b5dbn50u35",
+        "g67b5dbn50u36",
+        "g67b5dbn50u37",
+        "g67b5dbn50u38",
+        "g67b5dbn50u39",
+        "g67b5dbn50u4",
+        "g67b5dbn50u40",
+        "g67b5dbn50u41",
+        "g67b5dbn50u42",
+        "g67b5dbn50u43",
+        "g67b5dbn50u44",
+        "g67b5dbn50u45",
+        "g67b5dbn50u46",
+        "g67b5dbn50u47",
+        "g67b5dbn50u48",
+        "g67b5dbn50u49",
+        "g67b5dbn50u5",
+        "g67b5dbn50u6",
+        "g67b5dbn50u7",
+        "g67b5dbn50u8",
+        "g67b5dbn50u9"
+      ],
+      "john": [
+        "bavly"
+      ],
+      "team-a50cda63": [
+        "alicea50cda63",
+        "boba50cda63",
+        "caraa50cda63"
+      ]
+    },
+    "frames_received": 758,
+    "frames_sent": 6422,
+    "bytes_received": 48783,
+    "bytes_sent": 4179937,
+    "duplicates_dropped": 1,
+    "resynced_messages": 10,
+    "dropped_slow_sockets": 1427,
+    "failed_logins": 3,
+    "protocols": {
+      "json": {
+        "frames_received": 539,
+        "frames_sent": 5787,
+        "bytes_received": 37048,
+        "bytes_sent": 3926064
+      },
+      "csp": {
+        "frames_received": 219,
+        "frames_sent": 635,
+        "bytes_received": 11735,
+        "bytes_sent": 253873
+      }
+    },
+    "frames_per_second_last_10s": 64.2,
+    "average_server_processing_ms": 0.874,
+    "average_db_write_ms": 0.172,
+    "uptime_seconds": 961.4,
+    "storage": "SQLite (C:\\Users\\Bova\\Documents\\csen503-realtime-chat\\data\\chat.db)"
+  }
+}
