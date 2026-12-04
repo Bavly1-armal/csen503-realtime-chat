@@ -20,7 +20,7 @@ py -m uvicorn server.main:app --host 0.0.0.0 --port 8000
 
 For phone testing, connect the laptop and phones to the same Wi-Fi. Find the laptop IPv4 address with `ipconfig`, allow Python on the Windows Firewall's Private network if needed, then use that address in the WebSocket URL. Do not use `localhost` from a phone; it refers to that phone itself.
 
-## Member A: server and transport
+## Server and transport
 
 - One active WebSocket is kept per username. A newer connection replaces an older socket for the same username. A disconnect only removes the socket if it is still the current one.
 - Every chat has a client-generated `id`; the server assigns a monotonically increasing `seq` and timestamp. A resend from the same sender with the same ID gets the original ACK and is not stored or delivered twice.
@@ -54,7 +54,7 @@ Each WebSocket text frame contains exactly one JSON object.
 
 Stored message fields are `id`, `seq`, `from`, `to`, `text`, `ts`, and `kind`; group messages also contain `room`. A direct-message example is `{"type":"chat","id":"device-123","to":"Mona","text":"Hello"}`. A group example is `{"type":"group_chat","id":"device-124","room":"team","text":"Hello everyone"}`.
 
-## Member A transport checks
+## Transport checks
 
 Start the server in one terminal, then run these from a second terminal at the project root:
 
